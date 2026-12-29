@@ -9,24 +9,112 @@ import top.
 
 -- Hello, and welcome back to the Cedille Cast. The attentive viewer may have
 -- noticed that there has been a bit of a gap in my upload schedule -- I hope
--- haven't missed anything interesting! :)
+-- haven't missed anything interesting in the past 6 years! :)
 --
--- I have come back to this channel because there is a topic I have been wanting
--- to cover for a while -- I think now at least 5 years -- but that I had never
--- seemed to find the time to do so. In truth, this video is something of a Yule
+-- It occurs to me that, in all this time, I have not introduced myself to
+-- viewers of this channel (though you likely know who I am if you follow this
+-- channel's GitHub repository). My name is Christa Jenkins. I obtained my Ph.D.
+-- at the University of Iowa back in 2023; since then, I have not been formally
+-- associated with Cedille. However, I have come back to this channel because
+-- there is a topic I have been wanting to cover for at least 5 years, and now
+-- finally have the time to do so. In truth, this video is something of a Yule
 -- present to myself; I would count myself as lucky if even half a dozen others
--- found this interesting.
+-- watched and found this interesting.
 --
 -- Today, I'm going to show you the surprising result that a form of the
--- Scott-encoded naturals is indeed typeable in System F! Now, the reason that
--- this is surprising is that, at first blush, it would seem to solve an open
--- problem in typed lambda calculi in the affirmative: whether datatypes with
--- principles of both iteration *and* case-distinction can be efficiently
--- encoded in System F. Furthermore, it is my impression that most people who
--- are aware of this open problem lean towards the belief that this is *not*
--- possible. The reason for this is that promising-seeming avenues to do this
--- quickly hit a brick wall.
+-- Scott-encoded naturals are actually typeable in System F! Now, some of you
+-- may be aware of a 1993 note by Abadi, Cardelli, and Plotkin[4] that claims
+-- already to be able to do that. This is *not* the construction I am going to
+-- show you! Indeed, it is my opinion that what they describe are not Scott
+-- numerals *at all,* and I invite you to inspect the encoding of the numeral 1
+-- under the Abadi-Cardelli-Plotkin scheme to convince yourself of the same.
+-- Instead, I and others in the Cedille lab would characterize their
+-- construction as a "generic Church encoding" -- a form of Church encoding that
+-- teases apart the generic fixedpoint from the specific signature of natural
+-- numbers.
 --
+-- I want to stress that this disagreement is not an exercise in mere pedantry.
+-- In my view, impredicative encodings of datatypes are best understood as an
+-- object-language identification of datatypes with a particular meta-language
+-- induction scheme, and by this I include not only the scheme's typing laws,
+-- but its *computation* laws. The Abadi-Cardelli-Plotkin numerals use an
+-- encoding of recursive types in System F that is based on an 'iterative'
+-- scheme of induction, just as the Church numerals do; in contrast, the typed
+-- Scott numerals rely on an identification of the datatype with its case
+-- distinction scheme, which we can view as a 'degenerate' induction scheme.
+--
+--
+-- The reason that
+-- this is surprising is that, at first blush, it would seem to solve in the
+-- affirmative an open problem in typed lambda calculi. That problem is this:
+-- can datatypes with systems of *recursion* (not merely iteration) be
+-- efficiently encoded in System F. It is my impression that most people who are
+-- aware of this open problem lean towards the belief that this is *not*
+-- possible; certainly, two promising-seeming avenues for doing this have been
+-- shown to be impossible.
+--
+-- First, some definitions. Roughly speaking, by "system of recursion" for
+-- datatypes, I mean an elimination principle that, in the "inductive case,"
+-- allows one access to both the assumption that the induction hypothesis holds
+-- for predecessors, *and* those predecessors themselves. Let us make this
+-- concrete and consider the case of natural numbers.
+
+data Nat : ★ =
+  | zero : Nat
+  | succ : Nat ➔ Nat .
+
+nat_recursion : ∀ X: ★. X ➔ (Nat ➔ X ➔ X) ➔ Nat ➔ X
+= Λ X. λ z. λ s. λ n. μ nat_recursion. n {
+-- NOTE: here `s` is the "step case"
+  | zero ➔ z
+  | succ p ➔ s (to/Nat -isType/nat_recursion p) (nat_recursion p)
+-- NOTE: we can see `s` is given both the result of recursion on the
+-- predecessor, and the predecessor itself (after type coercion).
+  } .
+
+-- Next, by "efficient" we mean that the computation law for the recursion
+-- principle holds by beta-eta-equivalence alone. For our particular case, this
+-- means the following.
+
+_ : ∀ X: ★. ∀ z: X. ∀ s: Nat ➔ X ➔ X. ∀ n: Nat.
+    { nat_recursion z s (succ n) ≃ s n (nat_recursion z s n) }
+= Λ X. Λ z. Λ s. Λ n. β .
+-- NOTE: the fact that we do not have to use induction to prove this equality,
+-- and can rely solely on the beta-eta-equivalence axiom, tells us predecessor
+-- computes in constant-time -- its time complexity is not a function of `n`.
+-- For an explanation of how that is accomplished in Cedille's datatype system,
+-- you are invited to read my dissertation.
+--
+-- Now that we have our definitions, let us motivate the aforementioned open
+-- problem before returning our attention to the Scott encoding.
+-- So, why is this difficult -- and, potentially, impossible -- to achieve in
+-- System F? Why can we not do this for the familiar Church numerals? 
+-- We can start by observing that that "recursion" in this sense is
+-- equi-derivable with the pair of iteration and case-distinction, and the
+-- mapping back and forth between this pair and recursion is itself efficient.
+-- To avoid the conceptual overhead of Cedille's datatype system, I will define
+-- iteration and case distinction in terms of `nat_recursion`, then define a
+-- variant of recursion using this pair, then show this variant also satisfies
+-- the computation law by beta-eta-equivalence alone.
+
+pred : Nat ➔ Nat
+= nat_recursion zero (λ p. λ _. p) .
+
+
+-- Returning our focus to the Scott naturals, some of you may know that their
+-- Wikipedia entry cites a 1993 note by Abadi, Cardelli, and Plotkin[4], that
+-- claims to give a type for Scott naturals in System F. This is not the
+-- construction I am going to show you. Indeed, it is my professional opinion
+-- that this is not a construction of Scott naturals *at all*, but is instead
+-- what my lab would call a "generic Church encoding" -- a form of Church
+-- encoding that teases apart the generic fixedpoint from the specific datatype
+-- signature. One need only look at the encoding of the numeral 1 under the
+-- Abadi-Cardelli-Plotkin scheme to see these are not Scott numerals.
+--
+-- No, what I will present to you in this video is a *true* encoding of Scott
+-- numerals in Curry-style System F.
+
+
 -- Perhaps the most natural first avenue is trying to find an efficient encoding
 -- of recursive types in System F. The reason for this is that System F
 -- *together with recursive types* quite readily admits such efficient
@@ -279,7 +367,7 @@ _ : { succLR ≃ succSU } = β .
 --    recursion. In , Proceedings of the Fourth ACM SIGPLAN International Conference
 --    on Functional Programming (pp. 102–113). New York, NY, USA: Association for
 --    Computing Machinery.
--- 
+--
 -- 2. Lepigre, R., & Raffalli, C. (2019). Practical subtyping for Curry-style
 --    languages. ACM Trans. Program. Lang. Syst., 41(1), 5–1–5–58.
 --    http://dx.doi.org/10.1145/3285955
@@ -288,4 +376,12 @@ _ : { succLR ≃ succSU } = β .
 --    E. B{\"{o}}rger, H. K. B{\"{u}}ning, & M. M. Richter, CSL} '89, 3rd
 --    Workshop on Computer Science Logic, Kaiserslautern, Germany, October 2-6,
 --    1989, Proceedings (pp. 309–321). Berlin, Heidelberg: Springer.
- 
+--
+-- 4. Abadi, M., Cardelli, L., & Plotkin, G. (1993). Types for the Scott
+--    numerals. https://lucacardelli.name/Papers/Notes/scott2.pdf. Retrieved
+--    2026 Dec 28
+--
+-- 5. Jenkins, C. (2023). Elaborating Inductive Definitions in the Calculus of
+--    Dependent Lambda Eliminations.
+--    https://cwjnkins.github.io/assets/Je23-Dissertation.pdf. Retrieved 2026
+--    Dec 28
