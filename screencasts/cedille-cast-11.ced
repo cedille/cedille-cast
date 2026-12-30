@@ -7,19 +7,19 @@ import top.
 {- # System F Types for Scott Naturals -}
 -- ==================================================
 --
--- Hello, and welcome back to the Cedille Cast. The attentive viewer may have
--- noticed that there has been a bit of a gap in my upload schedule -- I hope
+-- Hello, and welcome back to the Cedille Cast, a monthly series of videos on
+-- writing programs and proofs in Cedille. The attentive viewer may have noticed
+-- that there has been a slighy gap in this channel's upload schedule -- I hope
 -- haven't missed anything interesting in the past 6 years! :)
 --
--- Though you likely know who I am if you follow this channel's GitHub
--- repository, it occurs to me that, in all this time, I have not properly
--- introduced myself to viewers of this channel. My name is Christa Jenkins, and
--- I obtained my Ph.D. at the University of Iowa back in 2023. Since then, I
--- have not been formally associated with Cedille. However, I have come back to
--- this channel because there is a topic I have been wanting to cover for at
--- least 5 years, and now finally have the time to do so. In truth, this video
--- is something of a Yule present to myself, and I would count myself lucky if
--- even half a dozen others watched and found this interesting.
+-- It occurs to me that, in all this time, I have not properly introduced myself
+-- to viewers of this channel. My name is Christa Jenkins, and I obtained my
+-- Ph.D. at the University of Iowa back in 2023. Since then, I have not been
+-- formally associated with Cedille. However, I have come back to this channel
+-- because there is a topic I have been wanting to cover for at least 5 years,
+-- and now finally have the time to do so. In truth, this video is something of
+-- a Yule present to myself, and I would count myself lucky if even half a dozen
+-- others watched and found the subject interesting.
 --
 -- Today, I'm going to show you the surprising result that a form of the
 -- Scott-encoded naturals are actually typeable in System F! Now, some of you
@@ -69,7 +69,7 @@ import top.
 -- informative one!
 --
 -- Now, on to some Cedille! To understand the construction, which I will
--- hereafter call the Lepigre-Rafalli encoding, it is instructive to see how the
+-- hereafter call the Lepigre-Raffalli encoding, it is instructive to see how the
 -- Scott encoding arises as an identification of datatypes with their
 -- case-distinction scheme. Their is a folklore recipe for this: set up the
 -- typing and computation laws as a system of constraints on the datatype, it's
@@ -117,7 +117,7 @@ NatIso2 : ★ ➔ ★
 -- Of course, part of the difficulty in all this is that to apply this recipe to
 -- the case-distinction scheme (as well as the recursion scheme), we need
 -- recursive types. Right now, I am just showing you the standard recipe for
--- deriving Scott numerals, not the more intricate Lepigre-Rafalli numerals, so
+-- deriving Scott numerals, not the more intricate Lepigre-Raffalli numerals, so
 -- we will use recursive types.
 
 import rec .
@@ -211,7 +211,7 @@ iterLrSucc
 -- anything useful with such an argument, it will need access to copies of
 -- `base` and `step`. This can be achieved with a specialization of the above
 -- equation that facilitates self-application.
-iterLrSuccCorollary
+iterLrSuccCorollary'
 : ∀ base: Top. ∀ step: Top. ∀ n: Top. ∀ base': Top. ∀ step': Top.
   { iterLrU base step (succ n) base' step'
   ≃ step (λ z. λ s. iterLrU z s n) base' step' }
@@ -241,7 +241,7 @@ iterLrSuccCorollary
 -- `iterlLrU` uniform in their number of arguments; doing so helps motivate
 -- the type we are about to assign to it.
 
-iterLrSuccCorollary'
+iterLrSuccCorollary
 : ∀ base: Top. ∀ step: Top. ∀ n: Top. ∀ base': Top. ∀ step': Top.
   { iterLrU base step (succ n) base' step'
   ≃ step (λ z. λ s. λ z'. λ s'. iterLrU z s n z' s') base' step' }
@@ -263,21 +263,150 @@ NatBaseT : ★ ➔ ★
 = λ X: ★. ∀ Z: ★. ∀ S: ★. Z ➔ S ➔ X .
 
 -- Note that here impredicative quantification will facilitate self-application:
--- noting prevents us from instantiating `Z` with `NatBaseT ·X` itself.
+-- noting prevents us from instantiating `Z` with `NatBaseT ·X` itself. Indeed,
+-- I suggest a reading of these in which `Z` and `S` are merely safe stand-ins
+-- for the type of all such `base` and `step` terms.
 
-baseLR : ∀ X: ★. X ➔ NatBaseT ·X
+baseLr : ∀ X: ★. X ➔ NatBaseT ·X
 = Λ X. λ x. Λ Z. Λ S. λ z. λ s. x .
 
--- With the definition of `baseLR`, we begin to recover the behavior of a more
+-- With the definition of `baseLr`, we begin to recover the behavior of a more
 -- familiar kind of iteration.
 
 _
-: ∀ base: Top. ∀ step: Top. ∀ n: Top. ∀ base': Top. ∀ step': Top.
-  { iterLrU (baseLR base) step zero base' step' ≃ base }
+: ∀ base: Top. ∀ step: Top. ∀ base': Top. ∀ step': Top.
+  { iterLrU (baseLr base) step zero base' step' ≃ base }
+= Λ _. Λ _. Λ _. Λ _. β .
+
+-- The successor case is significantly trickier, so we define it in stages. We
+-- again use impredicative quantification to tame self-application.
+
+-- ```cedille
+-- NatStep : ★ ➔ ★ = λ X: ★. ∀ Z: ★. ∀ S: ★. ● ➔ Z ➔ S ➔ X .
+-- ````
+
+-- The hole I have left here is for the type of the handle for recursion.
+-- Looking back at its usage in `iterLrSuccCorollary`, the handle abstracts over
+-- 4 arguments, and the type of the value it returns should be whatever
+-- instantiation of `X` that has been requested by the caller of our iteration
+-- scheme.
+
+-- ```cedille
+-- NatStep : ★ ➔ ★ = λ X: ★. ∀ Z: ★. ∀ S: ★. (● ➔ ● ➔ ● ➔ ● ➔ X) ➔ Z ➔ S ➔ X .
+-- ````
+
+-- Finally, we refer back to the suggested reading I gave earlier to inform the
+-- types of the parameters to the handle for recursion: `Z`, `S`, `Z`, `S`
+
+NatStepT : ★ ➔ ★ = λ X: ★. ∀ Z: ★. ∀ S: ★. (Z ➔ S ➔ Z ➔ S ➔ X) ➔ Z ➔ S ➔ X .
+
+-- As with the zero clause, an intended reading helps us recover the behavior of
+-- the more familiar iteration scheme.
+
+stepLr : ∀ X: ★. (X ➔ X) ➔ NatStepT ·X
+= Λ X. λ step. Λ Z. Λ S. λ rec. λ z. λ s. step (rec z s z s) .
+
+_
+: ∀ base: Top. ∀ step: Top. ∀ base': Top. ∀ step': Top. ∀ n: Top.
+  { iterLrU base (stepLr step) (succ n) base' step'
+  ≃ step (iterLrU base' step' n base' step') }
 = Λ _. Λ _. Λ _. Λ _. Λ _. β .
 
---
+-- We now have everything we need to set up the system of constraints that will
+-- yield the definition of the type and constructors for Lepigre-Raffalli
+-- encoding. Modulo erasure and beta-eta equivalence, the type of
+-- Lepigre-Raffalli numerals is a supertype of the Scott numerals; like the
+-- Parigot numerals, it admits terms that are non-canonical.
 
+-- Starting with the type of our iterator, `iterLr`
+IterLrT : ★ ➔ ★
+= λ NatLr: ★.
+  ∀ X: ★. NatBaseT ·X ➔ NatStepT ·X ➔ NatLr ➔ NatBaseT ·X ➔ NatStepT ·X ➔ X .
+
+-- We work through an isomorphism to obtain the following definition of `NatLr` .
+NatLr : ★
+= ∀ X: ★. NatBaseT ·X ➔ NatStepT ·X ➔ NatBaseT ·X ➔ NatStepT ·X ➔ X .
+
+-- We omit the restatement of the computation laws, since our
+-- "reverse-engineering" was precisely the act of starting from computational
+-- behavior to arrive at a type definition. We should, however, check that our
+-- typed iteration scheme is what we expect.
+
+iterLr : IterLrT ·NatLr
+= Λ X. λ base. λ step. λ n. λ base'. λ step'.
+  n ·X base step base' step' .
+
+-- Again, normally we would remove the "eta smell," but I think in this
+-- instance it is more pedagogic.
+--
+-- Now, the constructors.
+
+zeroLr : ZeroT ·NatLr
+= Λ X. λ z. λ s. λ z'. λ s'. z z' s' .
+-- Here `z` has type `NatBase ·X`, meaning by its type it is a two-argument
+-- constant function.
+
+
+-- We can confirm that this is the same as our Scott zero.
+_ : { zero ≃ zeroLr } = β .
+
+-- Likewise for successor:
+
+succLr : SuccT ·NatLr
+= λ n. Λ X. λ z. λ s. λ z'. λ s'. s (n ·X) z' s' .
+
+-- Recall my earlier remark: by instantiating the type parameter of the
+-- predecessor `n`, we have committed it to a certain interpretation, and
+-- therefore seem to have lost something of the full generality of the Scott
+-- encoding. In this sense, the Lepigre-Raffalli encoding is not unlike the
+-- Church encoding, though unlike the Church encoding, we have *only* committed
+-- our interpretation of the type. We can confirm that the underlying untyped
+-- term remains the same (up to beta-eta equivalence) as that of the Scott
+-- successor.
+
+_ : { succ ≃ succLr } = β .
+
+-- To tie together everything with a nice bow, let us the familiar form of
+-- iteration, and then addition, for the Lepigre-Raffalli numerals.
+
+iter : ∀ X: ★. X ➔ (X ➔ X) ➔ NatLr ➔ X
+= Λ X. λ base. λ step. λ n.
+  iterLr (baseLr base) (stepLr step) n (baseLr base) (stepLr step) .
+
+add : NatLr ➔ NatLr ➔ NatLr
+= λ m. λ n. iter m succLr n .
+
+_ : { add (succLr zeroLr) (succLr zeroLr) ≃ succLr (succLr zeroLr) }
+= β .
+
+-- Now, I leave you with some closing remarks. At the beginning of this video, I
+-- said I would demonstrate a System F type for the Scott numerals. I want to
+-- acknowledge that this was a bit click-baity: first, it is only true under an
+-- extrinsic approach to typing, and true only up to eta-equivalence; second, it
+-- is a type for *all* Scott numerals, but not *only* Scott numerals.
+
+zeroNoncanonicalLr : ZeroT ·NatLr
+= Λ X. λ z. λ s. λ z'. λ s'. z' z s .
+
+-- This particular non-canonical zero is not admitted by Parigot's original
+-- formulation[6], nor the typed version presented by Lepigre and Raffalli[2]. I
+-- nevertheless feel comfortable calling this the Lepigre-Raffalli encoding,
+-- because it is what you get when you work backwards from the "generic
+-- Lepigre-Raffalli" encoding that I describe in a journal paper[7]. That paper
+-- also gives a *proof*, carried out entirely in Cedille, that the type of
+-- Lepigre-Raffalli numerals is a supertype of that of the Scott numerals. I
+-- think that proof would be a neat subject for another video!
+--
+-- That subtyping relation is also one of the cool results of the Curry-style
+-- type system presented by Lepigre and Raffalli in their 2019 paper[2]. That
+-- type system features least and greatest type fixedpoints and "circular but
+-- well-founded subtyping derivations", and I think anyone with an interest in
+-- extrinsically typed systems should check it out!
+--
+-- Anyway, thanks for watching. Hopefully, the next Cedille cast will not take
+-- me another 7 years :)
+
+--
 --
 --
 -- First, some definitions. Roughly speaking, by "system of recursion" for
@@ -618,3 +747,6 @@ _ : { succLR ≃ succSU } = β .
 --    France, March 21-24, 1988, Proceedings (pp. 145–159). Berlin, Heidelberg:
 --    Springer.
 --
+-- 7. Jenkins, C., & Stump, A. (2021). Monotone recursive types and recursive
+--    data representations in Cedille. Mathematical Structures in Computer
+--    Science, 31(6), 682–745. http://dx.doi.org/10.1017/S0960129521000402
