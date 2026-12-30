@@ -1,0 +1,31 @@
+module rec .
+
+import cast .
+
+AlgRec : (★ ➔ ★) ➔ ★ ➔ ★
+= λ F: ★ ➔ ★. λ X: ★. Cast ·(F ·X) ·X .
+
+Rec : (★ ➔ ★) ➔ ★
+= λ F: ★ ➔ ★. ∀ X: ★. AlgRec ·F ·X ➾ X .
+
+foldRec : ∀ F: ★ ➔ ★. ∀ X: ★. AlgRec ·F ·X ➾ Cast ·(Rec ·F) ·X
+= Λ F. Λ X. Λ a.
+  intrCast (λ x. x ·X -a) (λ _. β) .
+
+rollRec : ∀ F: ★ ➔ ★. Monotonic ·F ➾ Cast ·(F ·(Rec ·F)) ·(Rec ·F)
+= Λ F. Λ mono.
+  intrCast
+    (λ xs. Λ X. Λ a. elimCast -a (elimCast -(mono (foldRec -a)) xs))
+    (λ xs. β)
+  .
+
+roll! = Λ F: ★ ➔ ★. Λ mono: Monotonic ·F. elimCast -(rollRec -mono) .
+
+unrollRec : ∀ F: ★ ➔ ★. Monotonic ·F ➾ Cast ·(Rec ·F) ·(F ·(Rec ·F))
+= Λ F. Λ mono.
+  intrCast
+    (λ x. x ·(F ·(Rec ·F)) -(mono (rollRec -mono)))
+    (λ x. β)
+.
+
+unroll! = Λ F: ★ ➔ ★. Λ mono: Monotonic ·F. elimCast -(unrollRec -mono) .
