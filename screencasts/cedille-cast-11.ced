@@ -7,19 +7,15 @@ import top.
 {- # System F Types for Scott Naturals -}
 -- ==================================================
 --
--- Hello, and welcome back to the Cedille Cast, a monthly series of videos on
--- writing programs and proofs in Cedille. The attentive viewer may have noticed
--- that there has been a slighy gap in this channel's upload schedule -- I hope
--- haven't missed anything interesting in the past 6 years! :)
---
--- It occurs to me that, in all this time, I have not properly introduced myself
--- to viewers of this channel. My name is Christa Jenkins, and I obtained my
--- Ph.D. at the University of Iowa back in 2023. Since then, I have not been
--- formally associated with Cedille. However, I have come back to this channel
--- because there is a topic I have been wanting to cover for at least 5 years,
--- and now finally have the time to do so. In truth, this video is something of
--- a Yule present to myself, and I would count myself lucky if even half a dozen
--- others watched and found the subject interesting.
+-- Hello, and welcome back to the Cedille Cast, a series of videos on writing
+-- programs and proofs in Cedille. The attentive viewer may have noticed that
+-- there has been a slighy gap in this channel's upload schedule. Since
+-- defending my PhD thesis in 2023, I have not been formally associated with
+-- Cedille. However, I have come back to this channel because there is a topic I
+-- have been wanting to cover for at least 5 years, and now finally have the
+-- time to do so. In truth, this video is something of a Yule present to myself,
+-- and I would count myself lucky if even half a dozen others watched and found
+-- the subject interesting.
 --
 -- Today, I'm going to show you the surprising result that a form of the
 -- Scott-encoded naturals are actually typeable in System F! Now, some of you
@@ -51,9 +47,15 @@ import top.
 -- promising-seeming approach to resolving it in the affirmative -- an efficient
 -- encoding of recursive types in System F -- is impossible.
 --
+-- Of course, that is only one avenue. Another would be to take an impredicative
+-- encoding readily definable in System F, such as the Church encoding, and find
+-- for it an efficient recursor. For the Church numerals, this has also been
+-- ruled out: in a 1990 paper, Parigot[3] showed that they admit no efficient
+-- predecessor, a necessary condition for having an efficient recursor.
+--
 -- Now, I mention foregoing to motivate interest in the definability of Scott
 -- numerals in System F, because it suggests another promising-seeming approach
--- to resolving the problem in the affirmative. In 1988, Parigot[6] gave an
+-- to resolving the problem in the affirmative. In 1988, Parigot[5] gave an
 -- lambda term which behaves as a strongly normalizing *iterator* for Scott
 -- numerals, and in 2019 Lepigre and Raffalli[2] showed a modification that
 -- yields an efficient recursor. All that would be needed to solve the
@@ -65,7 +67,7 @@ import top.
 -- thinking that the eventual solution, if it ever comes, will be in the
 -- negative. That said, being able to type the Scott numerals *and their
 -- iterator* in System F makes this approach all the more tantalizing. Even if
--- it does indeed lead to a dead end, the journey will almost surely be an
+-- it does indeed lead to a dead end, the journey would almost surely be an
 -- informative one!
 --
 -- Now, on to some Cedille! To understand the construction, which I will
@@ -102,46 +104,49 @@ CaseC : Π Nat: ★. ZeroT ·Nat ➔ SuccT ·Nat ➔ CaseT ·Nat ➔ ★
 -- For the definition of the type `Nat`, the recipe has us work through an
 -- isomorphism suggested by the body of `CaseT`. First, rearrange and refactor
 -- the body of `CaseT` to obtain:
+
 NatF : ★ ➔ ★
 = λ Nat: ★. ∀ X: ★. X ➔ (Nat ➔ X) ➔ X .
 
 NatIso1 : ★ ➔ ★
 = λ Nat: ★. Nat ➔ NatF ·Nat .
+
 --
 -- With our Curry-Howard lenses, this suggests our unknown type `Nat` *implies*
 -- a certain proposition (for all X, X and Nat-implies-X together imply X).
 -- To obtain a definition, turn this implication into an equivalence.
+--
+
 NatIso2 : ★ ➔ ★
 = λ Nat: ★. NatF ·Nat ➔ Nat .
+
 --
--- Of course, part of the difficulty in all this is that to apply this recipe to
--- the case-distinction scheme (as well as the recursion scheme), we need
--- recursive types. Right now, I am just showing you the standard recipe for
--- deriving Scott numerals, not the more intricate Lepigre-Raffalli numerals, so
--- we will use recursive types.
+-- Of course, part of the difficulty for the case-distinction scheme is that
+-- this recipe I am following leads us to using recursive types. Since we have
+-- already walked through that derivation in an earlier video, we will simply
+-- reuse that prior result.
+--
 
 import rec .
-Nat : ★ = Rec ·(λ Nat: ★. ∀ X: ★. X ➔ (Nat ➔ X) ➔ X) .
+Nat : ★ = Rec ·NatF.
 
--- The encoding of recursive types in Cedille requires exhibiting monotonicity
--- proofs for the roll and unroll operation. An earlier video on this channel
--- explains the construction -- let us here just take it for granted.
+-- Cedille's recursive types require some book-keeping in the form of
+-- monotonicity witnesses. These are a bit tedious, so I have prepared one in
+-- advance of the recording.
 
-import cast .
-monoNatF : Monotonic ·NatF
-= Λ N1. Λ N2. λ c.
-  intrCast
-    (λ xs. Λ X. λ z. λ s. xs ·X z (λ n. s (elimCast -c n)))
-    (λ xs. β)
-.
+import nat/scott as S.
 
-roll = roll! -monoNatF .
-unroll = unroll! -monoNatF .
+roll : NatIso2 ·Nat
+= λ n. roll! -S.monoCNatF n.
 
--- The next step of the recipe is straightforward: since we are identifying
--- natural numbers with their case distinction scheme, the definition of `case`
--- will simply be a matter of applying the numeral to the other parameters of
--- `case`.
+unroll : NatIso1 ·Nat
+= λ n. unroll! -S.monoCNatF n.
+
+-- Now, the next step of the recipe for encoding natural numbers
+-- impredicatively, via their case-distinction scheme is straightforward: since
+-- the encoding *identifiers* them with their case-distinction scheme, the
+-- definition of `case` will simply be a matter of applying the numeral to the
+-- other parameters of `case`.
 
 case : CaseT ·Nat
 = Λ X. λ base. λ step. λ n. unroll n base step .
@@ -152,16 +157,10 @@ case : CaseT ·Nat
 -- equations:
 --
 -- 1. { zero base step ≃ base }
--- 2. ∀ n. { succ n base step ≃ step n }
---
--- Now, if you adopt a thoroughly extrinsic approach to typing, you would first
--- find untyped lambda terms satisfying these equations, then prove they have
--- the desired types. I will show an example of what I mean by this in another
--- video, and for now just give the solutions.
-
 zero : ZeroT ·Nat
 = roll Λ X. λ z. λ s. z .
 
+-- 2. ∀ n. { succ n base step ≃ step n }
 succ : SuccT ·Nat
 = λ n. roll Λ X. λ z. λ s. s n .
 
@@ -169,17 +168,22 @@ caseC : CaseC ·Nat zero succ case
 = Λ X. Λ base. Λ step.
   pair β (Λ n. β) .
 
+-- Remember that in Cedille, β is the spelling of the reflexivity axiom for
+-- equality. So, the fact that we can prove both with β alone tells us that we
+-- have an efficient encoding of the computation law for the case-distinction
+-- scheme.
+--
 -- Now, my patient viewers, we finally arrive at the subject of this video. The
 -- purpose of the preceding is to give you a refresher on the Scott encoding
 -- itself and introduce you to the view of impredicative lambda encodings as
--- arising from schemes of "recursion" (in a broad sense). To explain the
--- Lepigre-Raffali encoding, I find it easiest to think in terms of
--- "reverse-engineering" a recursion scheme from the untyped lambda terms of the
+-- arising from schemes of "recursion" in a broad sense. To explain the
+-- Lepigre-Raffali encoding, I find the easiest approach is by trying to
+-- "reverse-engineer" a recursion scheme from the untyped lambda terms of the
 -- Scott encoding. Of course, the question we have to answer is: where is the
--- recursion in our lambda term for case-distinction?
+-- recursion in our lambda term for case-distinction? Where even *could* it be?
 --
 -- The answer to this, to me, has an almost Zen-like quality. It has been here
--- from the very moment we decided to identify the Scott numerals with the case
+-- from the very moment we identified the Scott numerals with the case
 -- distinction scheme for natural numbers.
 
 lemmaZenLr : ∀ n: Nat. { n ≃ λ z. λ s. case z s n }
@@ -366,355 +370,53 @@ succLr : SuccT ·NatLr
 
 _ : { succ ≃ succLr } = β .
 
--- To tie together everything with a nice bow, let us the familiar form of
--- iteration, and then addition, for the Lepigre-Raffalli numerals.
+-- Finally, since our "pilot light" for finding this type is a story about the
+-- desired computational behavior of the `base` and `step` parameters to
+-- `iterLrU`, let us confirm this reading actually holds. We derive the 'usual'
+-- form of iteration `iterLr`.
 
 iter : ∀ X: ★. X ➔ (X ➔ X) ➔ NatLr ➔ X
 = Λ X. λ base. λ step. λ n.
   iterLr (baseLr base) (stepLr step) n (baseLr base) (stepLr step) .
 
-add : NatLr ➔ NatLr ➔ NatLr
-= λ m. λ n. iter m succLr n .
+_ : ∀ X: ★. ∀ base: X. ∀ step: X ➔ X.
+    Pair
+      ·{iter base step zero ≃ base}
+      ·(∀ n: NatLr. { iter base step (succ n) ≃ step (iter base step n) })
+= Λ X. Λ b. Λ s.
+  pair β (Λ n. β).
 
-_ : { add (succLr zeroLr) (succLr zeroLr) ≃ succLr (succLr zeroLr) }
-= β .
 
--- Now, I leave you with some closing remarks. At the beginning of this video, I
--- said I would demonstrate a System F type for the Scott numerals. I want to
--- acknowledge that this was a bit click-baity: first, it is only true under an
--- extrinsic approach to typing, and true only up to eta-equivalence; second, it
--- is a type for *all* Scott numerals, but not *only* Scott numerals.
+-- Take a moment to consider what we have done. `NatLr` is a System F type, with
+-- constructors `zeroLr` and `succLr` which are beta-eta-equivalent, modulo
+-- erasure, to the constructors of the Scott numerals. We have not here given
+-- the formal proof that every Scott numeral is beta-eta equivalent to some
+-- Lepigre-Raffalli numeral, only the intuition behind the proof. I speculate
+-- that this is the best candidate we will ever get for a type for Scott
+-- numerals in System F. Unfortunately, the Lepigre-Raffalli numerals are a
+-- strict *superset* of the Scott numerals, which we can see with the following
+-- definition of a "non-canonical" zero.
 
 zeroNoncanonicalLr : ZeroT ·NatLr
 = Λ X. λ z. λ s. λ z'. λ s'. z' z s .
 
--- This particular non-canonical zero is not admitted by Parigot's original
--- formulation[6], nor the typed version presented by Lepigre and Raffalli[2]. I
--- nevertheless feel comfortable calling this the Lepigre-Raffalli encoding,
--- because it is what you get when you work backwards from the "generic
--- Lepigre-Raffalli" encoding that I describe in a journal paper[7]. That paper
--- also gives a *proof*, carried out entirely in Cedille, that the type of
--- Lepigre-Raffalli numerals is a supertype of that of the Scott numerals. I
--- think that proof would be a neat subject for another video!
+-- This particular non-canonical numeral is not admitted by the version
+-- originally presented by Lepigre and Raffalli[2], but arises from my own
+-- variant derived by working backwards from the "generic Lepigre-Raffalli"
+-- encoding described in a 2021 MSCS journal paper by myself and Aaron Stump[6].
+-- However, the original formulation *does* admit non-canonical successors, so,
+-- like with the Parigot encoding, it appears this case of semantic blight is
+-- incurable.
 --
--- That subtyping relation is also one of the cool results of the Curry-style
--- type system presented by Lepigre and Raffalli in their 2019 paper[2]. That
--- type system features least and greatest type fixedpoints and "circular but
--- well-founded subtyping derivations", and I think anyone with an interest in
--- extrinsically typed systems should check it out!
---
--- Anyway, thanks for watching. Hopefully, the next Cedille cast will not take
--- me another 7 years :)
-
---
---
---
--- First, some definitions. Roughly speaking, by "system of recursion" for
--- datatypes, I mean an elimination principle that, in the "inductive case,"
--- allows one access to both the assumption that the induction hypothesis holds
--- for predecessors, *and* those predecessors themselves. Let us make this
--- concrete and consider the case of natural numbers.
-
--- data Nat : ★ =
---   | zero : Nat
---   | succ : Nat ➔ Nat .
-
--- nat_recursion : ∀ X: ★. X ➔ (Nat ➔ X ➔ X) ➔ Nat ➔ X
--- = Λ X. λ z. λ s. λ n. μ nat_recursion. n {
--- -- NOTE: here `s` is the "step case"
---   | zero ➔ z
---   | succ p ➔ s (to/Nat -isType/nat_recursion p) (nat_recursion p)
--- -- NOTE: we can see `s` is given both the result of recursion on the
--- -- predecessor, and the predecessor itself (after type coercion).
---   } .
-
--- -- Next, by "efficient" we mean that the computation law for the recursion
--- -- principle holds by beta-eta-equivalence alone. For our particular case, this
--- -- means the following.
-
--- _ : ∀ X: ★. ∀ z: X. ∀ s: Nat ➔ X ➔ X. ∀ n: Nat.
---     { nat_recursion z s (succ n) ≃ s n (nat_recursion z s n) }
--- = Λ X. Λ z. Λ s. Λ n. β .
--- -- NOTE: the fact that we do not have to use induction to prove this equality,
--- -- and can rely solely on the beta-eta-equivalence axiom, tells us predecessor
--- -- computes in constant-time -- its time complexity is not a function of `n`.
--- -- For an explanation of how that is accomplished in Cedille's datatype system,
--- -- you are invited to read my dissertation.
--- --
--- -- Now that we have our definitions, let us motivate the aforementioned open
--- -- problem before returning our attention to the Scott encoding.
--- -- So, why is this difficult -- and, potentially, impossible -- to achieve in
--- -- System F? Why can we not do this for the familiar Church numerals? 
--- -- We can start by observing that that "recursion" in this sense is
--- -- equi-derivable with the pair of iteration and case-distinction, and the
--- -- mapping back and forth between this pair and recursion is itself efficient.
--- -- To avoid the conceptual overhead of Cedille's datatype system, I will define
--- -- iteration and case distinction in terms of `nat_recursion`, then define a
--- -- variant of recursion using this pair, then show this variant also satisfies
--- -- the computation law by beta-eta-equivalence alone.
-
--- pred : Nat ➔ Nat
--- = nat_recursion zero (λ p. λ _. p) .
-
-
--- Returning our focus to the Scott naturals, some of you may know that their
--- Wikipedia entry cites a 1993 note by Abadi, Cardelli, and Plotkin[4], that
--- claims to give a type for Scott naturals in System F. This is not the
--- construction I am going to show you. Indeed, it is my professional opinion
--- that this is not a construction of Scott naturals *at all*, but is instead
--- what my lab would call a "generic Church encoding" -- a form of Church
--- encoding that teases apart the generic fixedpoint from the specific datatype
--- signature. One need only look at the encoding of the numeral 1 under the
--- Abadi-Cardelli-Plotkin scheme to see these are not Scott numerals.
---
--- No, what I will present to you in this video is a *true* encoding of Scott
--- numerals in Curry-style System F.
-
-
--- Perhaps the most natural first avenue is trying to find an efficient encoding
--- of recursive types in System F. The reason for this is that System F
--- *together with recursive types* quite readily admits such efficient
--- encodings. So, find an efficient reduction of recursive types into System F,
--- and you carry those encodings along with it. This is the approach explored in
--- a 1999 paper by Splawski and Urzyczyn[1]. Explored, and foreclosed: they
--- showed that no such reduction is possible.
---
--- Another avenue is identifying datatype encodings that are definable in System
--- F, such as the Church encoding, and then trying to define an efficient
--- predecessor for them. For the Church encoding, the problem can be traced back
--- to 1952 with Kleene's linear-time predecessor function for Church numerals.
--- In a 1990 paper, Parigot[3] showed that no constant time predecessor for
--- Church numerals is possible -- this avenue, too, is foreclosed.
---
--- This video discusses a third viable-seeming avenue to answering the open
--- problem affirmatively. As you might have gathered, this too runs into
--- difficulties, though I am not aware of any proof like for the other two.
--- There is another kind of datatype encoding, the Scott encoding, that readily
--- admits an efficient case-distinction principle. Less well known, it even
--- admits an iteration scheme! If we could find a way to give these System F
--- types, we would be golden.
---
--- Now, and as I mentioned at the outset, there is indeed a way to give System F
--- types to a form of Scott-encoded data. This result comes from a 2019 article
--- by Lepigre and Raffali, "Practical Subtyping for Curry-Style Languages". The
--- main subject of the video is going to be explaining this type, which is quite
--- intricate. Because I'm a Cediller, I find it most intuitive to begin by
--- looking at the untyped encodings first, and showing what is the dynamic
--- behavior that the type will describe statically.
-
---
--- Recall the definitions of Scott numerals and their case-distinction scheme.
--- For the encoding of zero, we return the abstracted interpretation of the
--- constructor for zero, 'z'.
-zeroSU : Top
-= β{| λ z. λ s. z |} .
-
--- To encode successor, we apply the abstracted interpretation `s` of the
--- successor constructor to the predecessor `n`, ignoring `z`
-succSU : Top
-= β{| λ n. λ z. λ s. s n |} .
-
--- So you see, the Scott encoding identifies datatypes with their case
--- distinction scheme, similar to how the Church encoding identifies datatypes
--- with their iteration scheme.
-caseSU : Top
-= β{| λ z. λ s. λ n. n z s |} .
-
--- We can readily check that these definitions satisfy the system of equations
--- corresponding to the operational semantics of the case-distinction scheme.
---
-_ : ∀ t1: Top. ∀ t2: Top. { caseSU t1 t2 zeroSU ≃ t1 }
-= Λ _. Λ _. β.
-_ : ∀ n: Top. ∀ t1: Top. ∀ t2: Top. { caseSU t1 t2 (succSU n) ≃ t2 n }
-= Λ _. Λ _. Λ _. β.
-
--- Now, for this next step we make a move that is mundane to the lambda calculus
--- theorist, but which to the orthodox type theorist is somewhere between
--- heresy and farce: we can state the fact that Scott naturals *are*
--- their own case distinction schemes in equational form.
-_ : ∀ n: Top. { n ≃ λ z. λ s. caseSU z s n }
-= Λ n. β.
-
--- For me, it is this next step that is the most amazing. In order to type a
--- variation on the above definitions in System F, we will /introduce/ recursion
--- into this system of equations, using the above identity and eta-expansion. To
--- make this easier to see, we will alias `caseSU` as `iterLRU` (where "LR" is
--- mnemonic for "Lepigre-Raffalli").
-
-iterLRU : Top
-= caseSU .
-
--- Now consider the following system of equations:
-_ : ∀ t1: Top. ∀ t2: Top. { iterLRU t1 t2 zeroSU ≃ t1 }
-= Λ _. Λ _. β .
-_ : ∀ n: Top. ∀ t1: Top. ∀ t2: Top.
-    { iterLRU t1 t2 (succSU n) ≃ t2 (λ z. λ s. iterLRU z s n) }
-= Λ _. Λ _. Λ _. β.
--- Remember that the argument to `t2` is the same as `n`. And yet, now we've
--- introduced recursion into our system of equations! Under that more
--- "recursive" interpretation, what we are seeing is a trick that is much like
--- what is used for Mendler encodings: the step case is given a /handle/ for
--- subsequent recursive calls. In the Mendler encoding, this handle bakes in the
--- algebra (the base and step cases) and takes the predecessor as an argument;
--- in the Lepigre-Raffalli encoding, we see the reverse: the *predecessor* is
--- baked in, and the handle awaits an algebra that will vary.
---
--- Now, this is a little exotic, and the standard way of showing we have come up
--- with something sensible here is to show how we can reduce something like
--- standard iteration, which we are comfortable with, to this "weird" recursion
--- principle. To do that, we first observe that in the "normal" iteration
--- scheme, the algebra does not vary: we will want the same effective base and
--- step case to be given to the handle for recursion as what we start with with.
--- We can achieve that by specializing the above equations to introduce
--- self-application. All we're doing, though, is adding an application to the
--- arguments `t1 t2` to both sides of the equations.
-
-_ : ∀ t1: Top. ∀ t2: Top.
-    { (iterLRU t1 t2 zeroSU) t1 t2 ≃ t1 t1 t2 }
-= Λ _. Λ _. β .
-_ : ∀ n: Top. ∀ t1: Top. ∀ t2: Top.
-    { (iterLRU t1 t2 (succSU n)) t1 t2 ≃ (t2 (λ z. λ s. iterLRU z s n)) t1 t2 }
-= Λ _. Λ _. Λ _. β.
-
--- Already, this is strange. One of the defining characteristics of the Scott
--- encoding is that it is affine, which these equations are not (meta-variables
--- occur non-linearly on both sides of both equations). Also, it's not clear (at
--- least to me) that these equations admit a unique solution in System F. To
--- resolve that, we will generalize away the nonlinearity -- and in doing so,
--- safely contain the self-reference.
-
-_ : ∀ t1: Top. ∀ t2: Top. ∀ t1': Top. ∀ t2': Top.
-{ iterLRU t1 t2 zeroSU t1' t2' ≃ t1 t1' t2' }
-= Λ _. Λ _. Λ _. Λ _. β .
-_ : ∀ n: Top. ∀ t1: Top. ∀ t2: Top. ∀ t1': Top. ∀ t2': Top.
-{ iterLRU t1 t2 (succSU n) t1' t2' ≃ t2 (λ z. λ s. iterLRU z s n) t1' t2' }
-= Λ _. Λ _. Λ _. Λ _. Λ _. β.
-
--- See here that we've introduced `t1'` and `t2'`
-
--- In doing this, we will finally obtain a solution that is typeable in System
--- F, though we will soon see there is a catch. First, though, let us find a
--- type.
---
--- Our transformations have imposed upon the base case a certain shape. Our
--- intuition from "normal" iteration, however, is that a base case provides some
--- constant result determined by the calling context. We can regain this
--- interpretation, and deal with the now-hidden self application, by giving t1
--- the type of a constant function (parameter `X` stands for the type of the
--- desired result).
-
-NatBase : ★ ➔ ★ = λ X: ★. ∀ Z: ★. ∀ S: ★. Z ➔ S ➔ X .
-
--- The situation for the step case is trickier, so we will work in stages. We
--- again use impredicative quantification to tame self application, with `Z` and
--- `S` standing in for the types of terms `t1'` and `t2'` (themselves the
--- intended aliases for `t1` and `t2` again).
---
---     NatStep : ★ ➔ ★ = λ X: ★. ∀ Z: ★. ∀ S: ★. ● ➔ Z ➔ S ➔ X .
---
--- The hole we have here is for the type of the handle for recursion. Since our
--- interpretation for `t2` is that it use its handle on t1' and t2' (which,
--- against stand in for t1 and t2), we can refine its type further.
---
---     NatStep : ★ ➔ ★ = λ X: ★. ∀ Z: ★. ∀ S: ★. (Z ➔ S ➔ ●) ➔ Z ➔ S ➔ X .
---
--- For the last step, observe that the way we have been using `iterLRU` is as a
--- function of 5 arguments, where the 4th and 5th arguments have the same type,
--- resp., as the 1st and 2nd. The type of the handle, then, corresponds to
--- taking our recursion scheme, instantiating with the outer type variables `Z`
--- and `Y`, and fixing the third argument.
---
-NatStep : ★ ➔ ★ = λ X: ★. ∀ Z: ★. ∀ S: ★. (Z ➔ S ➔ Z ➔ S ➔ X) ➔ Z ➔ S ➔ X .
---                                        ^-----------------^
---                                        λ z. λ s. λ z'. λ s'. iterLRU z s n z' s'
---
--- We at last have a solution that gives a System F type for eta-expanded Scott
--- naturals.
-NatLR : ★ = ∀ X: ★. NatBase ·X ➔ NatStep ·X ➔ NatBase ·X ➔ NatStep ·X ➔ X .
--- Note the correspondence between the shape of this and that of the type of the
--- handle in `NatStep`.
---
--- Now, normally I would proceed by defining the constructors. Unfortunately, in
--- my view that "gives the game away" a little bit, as it is in the definition
--- of successor that we see the clearest sign of trouble. Instead, let us first
--- enjoy the ingenious reduction of normal iteration to "weird" iteration.
---
--- First, let us show we can actually assign the time we constructed to `iterLRU`.
-
-iterLR : ∀ X: ★. NatBase ·X ➔ NatStep ·X ➔ NatLR ➔ NatBase ·X ➔ NatStep ·X ➔ X
-= Λ X. λ z. λ s. λ n. λ z'. λ s'. n z s z' s' .
-
-_ : { iterLR ≃ iterLRU } = β .
--- Because of this definitional equality, we know it has the desired
--- computational behavior.
-
--- Next, we show how to turn "normal" algebras into "weird" ones.
---
--- The base case is straightforward: ignore the "weirdness" and return the outer
--- `z`, our true base case.
-baseLR : ∀ X: ★. X ➔ NatBase ·X
-= Λ X. λ z. Λ Z. Λ S. λ z'. λ s'. z .
-
--- For the step case, we pass to our "normal" stepper `s` the result of invoking
--- the handle `rec` for recursion on duplicate copies of `z'` (standing for the
--- true base case) and `s'` (standing for the true step case -- `s` itself).
-stepLR : ∀ X: ★. (X ➔ X) ➔ NatStep ·X
-= Λ X. λ s. Λ Z. Λ S. λ rec. λ z'. λ s'. s (rec z' s' z' s') .
-
--- and now: "normal" iteration!
-iter : ∀ X: ★. X ➔ (X ➔ X) ➔ NatLR ➔ X
-= Λ X. λ z. λ s. λ n.
-  iterLR ·X (baseLR z) (stepLR s) n (baseLR z) (stepLR s) .
---
--- Again, this is obtained through a form of self-application, made safe through
--- impredicative (parametric) polymorphism.
-
--- Of course, none of this means much if we cannot actually make any terms of
--- type NatLR, so we now turn to the constructors. Zero is simple enough:
-
-zeroLR : NatLR
-= Λ X. λ z. λ s. λ z'. λ s'. z z' s' .
-_ : { zeroLR ≃ zeroSU } = β .
-
--- One small wrinkle that is maybe already apparent: this type admits
--- noncanonical naturals. For example, here is a type-correct "alternative
--- zero":
-
-zeroLRNonCanonical : NatLR
-= Λ X. λ z. λ s. λ z'. λ s'. z' z s' .
-
-_ : { zeroLRNonCanonical ≃ zeroSU } ➾ ∀ X: ★. X
-= Λ eq. δ - eq .
-
--- Still, though, this semantic blight might be worthwhile if it lets us smuggle
--- Scott naturals into System F. Alas, it is here where we see the clearest sign
--- of trouble for defining an efficient predecessor: when we define successor,
--- we do not pass to the "step" case the predecessor in its full generality.
--- Instead, it receives the predecessor in a form in which it is "committed" to
--- computing some given result type.
-
-succLR : NatLR ➔ NatLR
-= λ n. Λ X. λ z. λ s. λ z'. λ s'. s (n ·X) z' s' .
-
-_ : { succLR ≃ succSU } = β .
-
--- Under the System F typing discipline, we appear to loose all hope: `s` will
--- never be able to "see" that its argument is "really just" `n` (and indeed, I
--- am fairly certain System F admits models where that is *not* the case!). Of
--- course, this is not a proof, but this suggests yet another negative result
--- for the as-yet still open problem of whether datatypes can be efficiently
--- encoded in System F.
---
--- Thanks for watching this video. As a follow up, I want to show how we can use
--- Cedille's type system to repair the foregoing deficiencies and derive
--- induction and efficient (dependent) case distinction for Scott naturals! This
--- of course doesn't make any progress towards the open problem: since recursive
--- types are definable in Cedille, there of course can be no embedding into
--- System F. However, I think this derivation shows off a very neat feature of
--- Cedille: its ability to internalize its typing in a way that allows for a
--- limited form of "meta-reasoning".
---
--- Stay tuned! Hopefully, the next one will not take me another 7 years! :)
+-- Anyway, thanks for watching. I would very much like to make at least a few
+-- more of these videos, though I cannot commit to any schedule. If you desire
+-- more interesting developments in the area of Curry-style type systems, I
+-- encourage you to check out the paper by Lepigre and Raffalli I referenced.
+-- Their system features least and greatest type fixedpoints as well as
+-- "circular but well-founded subtyping derivations", and this actually allows
+-- them to witness *in the theory* that the Scott numerals are a subtype of the
+-- Lepigre-Raffalli ones. I actually have a corresponding proof of the same fact
+-- in Cedille, and I hope to make that a topic for a future video.
 
 
 {- # References -}
@@ -737,16 +439,11 @@ _ : { succLR ≃ succSU } = β .
 --    numerals. https://lucacardelli.name/Papers/Notes/scott2.pdf. Retrieved
 --    2026 Dec 28
 --
--- 5. Jenkins, C. (2023). Elaborating Inductive Definitions in the Calculus of
---    Dependent Lambda Eliminations.
---    https://cwjnkins.github.io/assets/Je23-Dissertation.pdf. Retrieved 2026
---    Dec 28
---
--- 6. Parigot, M. (1988). Programming with proofs: A second order type theory.
+-- 5. Parigot, M. (1988). Programming with proofs: A second order type theory.
 --    In H. Ganzinger, ESOP '88, 2nd European Symposium on Programming, Nancy,
 --    France, March 21-24, 1988, Proceedings (pp. 145–159). Berlin, Heidelberg:
 --    Springer.
 --
--- 7. Jenkins, C., & Stump, A. (2021). Monotone recursive types and recursive
+-- 6. Jenkins, C., & Stump, A. (2021). Monotone recursive types and recursive
 --    data representations in Cedille. Mathematical Structures in Computer
 --    Science, 31(6), 682–745. http://dx.doi.org/10.1017/S0960129521000402
