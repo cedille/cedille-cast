@@ -1,0 +1,73 @@
+module nat/scott.
+
+import cast.
+import rec.
+
+cNatF : ★ ➔ ★
+= λ Nat: ★. ∀ X: ★. X ➔ (Nat ➔ X) ➔ X .
+
+monoCNatF : Monotonic ·cNatF
+= Λ N1. Λ N2. λ c.
+  intrCast
+    (λ xs. Λ X. λ z. λ s. xs ·X z (λ n. s (elimCast -c n)))
+    (λ xs. β).
+
+czero : ∀ Nat: ★. cNatF · Nat
+= Λ Nat. Λ X. λ z. λ s. z.
+
+csucc : ∀ Nat: ★. Nat ➔ cNatF ·Nat
+= Λ Nat. λ n. Λ X. λ z. λ s. s n.
+
+iNatF : Π Nat: ★. cNatF ·Nat ➔ ★
+= λ Nat: ★. λ n: cNatF ·Nat.
+  ∀ P: cNatF ·Nat ➔ ★. P (czero ·Nat) ➔ (Π p: Nat. P (csucc p)) ➔ P n.
+
+monoINatF
+: ∀ Nat1: ★. ∀ Nat2: ★. ∀ c: Cast ·Nat1 ·Nat2.
+  ∀ n: cNatF ·Nat1.
+  Cast ·(iNatF ·Nat1 n) ·(iNatF ·Nat2 (elimCast -(monoCNatF c) n))
+= Λ N1. Λ N2. Λ c. Λ n.
+  intrCast
+    (λ i. Λ P. λ z. λ s.
+     i ·(λ x: cNatF ·N1. P (elimCast -(monoCNatF c) x))
+       z (λ p. s (elimCast -c p)))
+    (λ _. β).
+
+izero : ∀ Nat: ★. iNatF ·Nat (czero ·Nat)
+= Λ Nat. Λ P. λ z. λ s. z.
+
+isucc : ∀ Nat: ★. Π n: Nat. iNatF ·Nat (csucc n)
+= Λ Nat. λ n. Λ P. λ z. λ s. s n.
+
+NatF : ★ ➔ ★
+= λ Nat: ★. ι n: cNatF ·Nat. iNatF ·Nat n.
+
+monoNatF : Monotonic ·NatF
+= Λ N1. Λ N2. λ c.
+  intrCast
+    (λ n. [ elimCast -(monoCNatF c) n.1 , (elimCast -(monoINatF -c -n.1) n.2) ])
+    (λ _. β).
+
+Nat : ★ = Rec ·NatF .
+
+rollNat : NatF ·Nat ➔ Nat
+= λ n. roll! -monoNatF n.
+
+unrollNat : Nat ➔ NatF ·Nat
+= λ n. unroll! -monoNatF n.
+
+zero : Nat
+= rollNat [ czero ·Nat , izero ·Nat ].
+
+succ : Nat ➔ Nat
+= λ n. rollNat [ csucc n , isucc n ].
+
+case : ∀ X: ★. X ➔ (Nat ➔ X) ➔ Nat ➔ X
+= Λ X. λ z. λ s. λ n. (unrollNat n).1 z s.
+
+caseInd
+: ∀ P: Nat ➔ ★. P zero ➔ (Π n: Nat. P (succ n)) ➔ Π n: Nat. P n
+= Λ P. λ z. λ s. λ n.
+  [P' : cNatF ·Nat ➔ ★
+      = λ n: cNatF ·Nat. ∀ n': Nat. ∀ eq: { n' ≃ n }. P (φ eq - n' {|n|}) ]
+- (unrollNat n).2 ·P' (Λ n'. Λ eq. z) (λ p. Λ n'. Λ eq. s p) -n -β.
