@@ -1,0 +1,10 @@
+* future video topics
+
+- proof that Lepigre-Raffalli (LR) is a supertype of Scott
+  - non-canonical LR numerals
+  - original LR vs my variant
+  - use of the leastness of Rec for subtyping proof
+- Parigot's original recursor for Scott numerals
+  - "meta-level reasoning" vs Cedille's internalized typing / preferred model
+    realizability semantics
+- simulating large eliminations
